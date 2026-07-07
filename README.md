@@ -24,7 +24,7 @@ Required environment variables:
 
 Optional environment variables:
 
-- `SQLBOT_PUBLIC_URL`: public URL used to expand relative image URLs
+- `SQLBOT_PUBLIC_URL`: public URL used to expand relative image URLs and rewrite SQLBot-local image URLs such as `127.0.0.1` or `localhost`. Defaults to `SQLBOT_URL`.
 - `SQLBOT_TIMEOUT_MS`: request timeout, default `120000`
 - `SQLBOT_LANG`: default language, default `zh-CN`
 - `SQLBOT_REPORT_CHART_TIMEOUT_MS`: native chart generation timeout for `sqlbot_generate_report`, default `45000`
@@ -47,6 +47,8 @@ SQLBOT_SECRET_KEY = "<your SQLBot secret key>"
 SQLBOT_TIMEOUT_MS = "120000"
 SQLBOT_LANG = "zh-CN"
 ```
+
+`image_url` fields returned by SQLBot are normalized before they are sent back to the MCP client. Relative image paths become absolute URLs, SQLBot-local image hosts are rewritten to `SQLBOT_PUBLIC_URL`, and locally generated fallback SVG reports return a `data:image/svg+xml;base64,...` image URL.
 
 For local development:
 

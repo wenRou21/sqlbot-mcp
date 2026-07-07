@@ -26,7 +26,7 @@ type TableRow = Record<string, unknown>;
 
 const config = {
   baseUrl: normalizeBaseUrl(process.env.SQLBOT_URL || DEFAULT_SQLBOT_URL),
-  publicUrl: process.env.SQLBOT_PUBLIC_URL ? normalizeBaseUrl(process.env.SQLBOT_PUBLIC_URL) : undefined,
+  publicUrl: normalizeBaseUrl(process.env.SQLBOT_PUBLIC_URL || process.env.SQLBOT_URL || DEFAULT_SQLBOT_URL),
   accessKey: process.env.SQLBOT_ACCESS_KEY || "",
   secretKey: process.env.SQLBOT_SECRET_KEY || "",
   timeoutMs: Number.parseInt(process.env.SQLBOT_TIMEOUT_MS || "120000", 10),
@@ -37,6 +37,64 @@ const config = {
 
 function normalizeBaseUrl(url: string): string {
   return url.replace(/\/+$/, "");
+}
+
+function isImageUrlKey(key: string): boolean {
+  const normalized = key.toLowerCase().replace(/[-\s]/g, "_");
+  return (
+    normalized.includes("image") ||
+    normalized.includes("img") ||
+    normalized === "chart_url"
+  );
+}
+
+function hasImageLikePath(value: string): boolean {
+  return /\.(png|jpe?g|gif|webp|svg)(?:[?#].*)?$/i.test(value) || value.includes("/image") || value.includes("/img");
+}
+
+function shouldRewriteAbsoluteImageUrl(url: URL): boolean {
+  const base = new URL(config.baseUrl);
+  return (
+    url.origin === base.origin ||
+    ["localhost", "127.0.0.1", "0.0.0.0", "::1"].includes(url.hostname)
+  );
+}
+
+function resolveImageUrl(value: string, key: string): string {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.startsWith("data:") || trimmed.startsWith("blob:")) {
+    return value;
+  }
+  const canRewrite = isImageUrlKey(key) || hasImageLikePath(trimmed);
+
+  if (trimmed.startsWith("//")) {
+    const protocolRelativeUrl = new URL(`${new URL(config.publicUrl).protocol}${trimmed}`);
+    if (canRewrite && shouldRewriteAbsoluteImageUrl(protocolRelativeUrl)) {
+      return `${config.publicUrl}${protocolRelativeUrl.pathname}${protocolRelativeUrl.search}${protocolRelativeUrl.hash}`;
+    }
+    return protocolRelativeUrl.toString();
+  }
+
+  if (trimmed.startsWith("/")) {
+    return `${config.publicUrl}${trimmed}`;
+  }
+
+  try {
+    const url = new URL(trimmed);
+    if (canRewrite && shouldRewriteAbsoluteImageUrl(url)) {
+      return `${config.publicUrl}${url.pathname}${url.search}${url.hash}`;
+    }
+    return value;
+  } catch {
+    if (canRewrite) {
+      return new URL(trimmed, `${config.publicUrl}/`).toString();
+    }
+    return value;
+  }
+}
+
+function shouldNormalizeImageUrl(key: string, value: string): boolean {
+  return isImageUrlKey(key) || (key.toLowerCase() === "url" && hasImageLikePath(value));
 }
 
 function requireAuth(): void {
@@ -90,9 +148,6 @@ function parseJson(text: string): JsonValue {
 }
 
 function normalizeImageUrls(value: JsonValue): JsonValue {
-  if (!config.publicUrl) {
-    return value;
-  }
   if (Array.isArray(value)) {
     return value.map((item) => normalizeImageUrls(item));
   }
@@ -102,13 +157,17 @@ function normalizeImageUrls(value: JsonValue): JsonValue {
 
   const result: Record<string, JsonValue> = {};
   for (const [key, item] of Object.entries(value)) {
-    if (typeof item === "string" && key.toLowerCase().includes("image") && item.startsWith("/")) {
-      result[key] = `${config.publicUrl}${item}`;
+    if (typeof item === "string" && shouldNormalizeImageUrl(key, item)) {
+      result[key] = resolveImageUrl(item, key);
     } else {
       result[key] = normalizeImageUrls(item);
     }
   }
   return result;
+}
+
+function svgToDataUrl(svg: string): string {
+  return `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
 }
 
 function asText(data: JsonValue) {
@@ -293,6 +352,7 @@ function buildFallbackReport(result: JsonValue, args: { data_preview_limit?: num
           title: "SQLBot 数据报告",
           analysis: "查询成功，但结果为空或不是表格数据，无法生成有效图表。",
           conclusion: "当前口径下暂无可展示数据。",
+          image_url: "",
           chart_path: "",
           chart_svg: "",
           row_count: 0
@@ -314,6 +374,7 @@ function buildFallbackReport(result: JsonValue, args: { data_preview_limit?: num
           title: "SQLBot 数据报告",
           analysis: "查询结果没有可识别的数值指标，已返回原始数据但未生成图表。",
           conclusion: "需要在问题里明确一个数值指标，例如收入、消耗、金额或数量。",
+          image_url: "",
           chart_path: "",
           chart_svg: "",
           row_count: rows.length
@@ -339,6 +400,7 @@ function buildFallbackReport(result: JsonValue, args: { data_preview_limit?: num
   const title = "SQLBot 自动分析报告";
   const chartSvg = makeReportSvg(title, rankedRows, labelField, valueField, secondaryField);
   const chartPath = writeReportSvg(chartSvg);
+  const imageUrl = svgToDataUrl(chartSvg);
   const topLabel = top1 ? top1[labelField] || "第一名" : "第一名";
   const analysis = [
     `本次结果共 ${rankedRows.length} 行，主指标为 ${valueField}，合计 ${formatNumber(total)}。`,
@@ -359,6 +421,7 @@ function buildFallbackReport(result: JsonValue, args: { data_preview_limit?: num
         title,
         analysis,
         conclusion,
+        image_url: imageUrl,
         chart_path: chartPath,
         chart_svg: chartSvg,
         label_field: labelField,
