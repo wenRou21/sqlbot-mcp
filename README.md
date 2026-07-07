@@ -9,6 +9,7 @@ MCP server wrapper for SQLBot agent APIs. It exposes SQLBot data-question, metad
 - `sqlbot_list_tables`
 - `sqlbot_describe_table`
 - `sqlbot_ask_data`
+- `sqlbot_generate_report`
 - `sqlbot_list_alert_rules`
 - `sqlbot_run_alert_rule`
 - `sqlbot_list_alert_events`
@@ -26,6 +27,8 @@ Optional environment variables:
 - `SQLBOT_PUBLIC_URL`: public URL used to expand relative image URLs
 - `SQLBOT_TIMEOUT_MS`: request timeout, default `120000`
 - `SQLBOT_LANG`: default language, default `zh-CN`
+- `SQLBOT_REPORT_CHART_TIMEOUT_MS`: native chart generation timeout for `sqlbot_generate_report`, default `45000`
+- `SQLBOT_REPORT_OUTPUT_DIR`: local SVG report output directory, default `outputs`
 
 ## Codex MCP Example
 
