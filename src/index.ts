@@ -502,32 +502,6 @@ server.registerTool(
 );
 
 server.registerTool(
-  "sqlbot_ask_data",
-  {
-    title: "Ask SQLBot Data Question",
-    description: "Ask a natural-language data question and optionally return SQL, preview rows, analysis, and chart image URL.",
-    inputSchema: {
-      question: z.string().min(1).describe("Natural-language data question."),
-      datasource_id: z.union([z.number().int(), z.string()]).optional().describe("Optional SQLBot datasource id."),
-      finish_step: z
-        .enum(["generate_sql", "query_data", "generate_chart"])
-        .default("generate_chart")
-        .describe("How far SQLBot should process the question."),
-      return_img: z.boolean().default(true).describe("Generate chart image when possible."),
-      include_analysis: z.boolean().default(true).describe("Include SQLBot analysis answer."),
-      data_preview_limit: z.number().int().min(1).max(500).default(50).describe("Maximum preview rows to return."),
-      lang: z.string().default(config.defaultLang).describe("zh-CN, zh-TW, en, or ko-KR.")
-    }
-  },
-  async (args) =>
-    asText(
-      await requestSqlBot("/api/v1/mcp/agent/ask_data", {
-        body: withAuth(args)
-      })
-    )
-);
-
-server.registerTool(
   "sqlbot_generate_report",
   {
     title: "Generate SQLBot Report",

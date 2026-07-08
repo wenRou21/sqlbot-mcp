@@ -8,7 +8,6 @@ MCP server wrapper for SQLBot agent APIs. It exposes SQLBot data-question, metad
 - `sqlbot_list_datasources`
 - `sqlbot_list_tables`
 - `sqlbot_describe_table`
-- `sqlbot_ask_data`
 - `sqlbot_generate_report`
 - `sqlbot_list_alert_rules`
 - `sqlbot_run_alert_rule`
